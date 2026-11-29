@@ -78,3 +78,16 @@ python compare.py
 python summarize.py results/four-window/gap-cc.jsonl
 ~~~
 Across all seven paired slices, zero passed both gates. See [the four-window results](FOUR_WINDOW_RESULTS.txt) for all capacities, seeds passing the joint checks, and capped medians. M1 remains on hold.
+
+## Density versus walk-label accuracy on connected components
+
+Run `python density.py` to reproduce the four-window, two-by-two comparison on cc.kron-10B. Both signals at each density use identical sampled references for each seed. The diagnostic signal labels each sampled reference with the outcome of the full-stream nominal all-4-KiB translation model. The script checks its per-region totals against the baseline simulator before using the samples. All arms predict the next window, use the same 5% budget, and face the original gates. The 1/128 rate is an eightfold increase selected for this experiment.
+
+| Sampling | Signal | Nominal median walks saved vs exact access | Gate 2 seeds |
+|---|---|---:|---:|
+| 1/1024 | Sampled LRU | 6.809% | 0/5 |
+| 1/128 | Sampled LRU | 6.694% | 0/5 |
+| 1/1024 | Modeled walk outcome | 16.538% | 5/5 |
+| 1/128 | Modeled walk outcome | 19.209% | 5/5 |
+
+Gate 1 passed at all three capacities. At each capacity only the diagnostic label arms cleared Gate 2. The sampled LRU observes reuse among sampled references, skipping intervening references that affect real translation state. The comparison identifies the quality of this particular label as the primary limitation over these densities. It does not distinguish cache geometry from sampling-induced loss of reuse order. Model-generated outcomes require full-stream information and supply an offline diagnostic. M1 in C remains on hold until a guest-observable signal clears the gate.

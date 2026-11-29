@@ -100,11 +100,22 @@ def order(counts, region_count):
     return np.lexsort((region_count, -counts))
 
 
-def sample(pages, ids, rng, lru, n_regions):
-    draws = np.cumsum(rng.geometric(1 / 1024, len(pages) // 512 + 100)) - 1
+@njit(cache=False)
+def walk_labels(pages, keys, ages, tick):
+    labels = np.zeros(len(pages), dtype=np.bool_)
+    for i, tag in enumerate(pages):
+        if not access(tag, 0, keys, ages, tick + i):
+            labels[i] = not access(tag, 2, keys, ages, tick + i)
+    return labels
+
+
+def sample(pages, ids, rng, lru, n_regions, rate=1024, labels=None):
+    draws = np.cumsum(rng.geometric(1 / rate, 2 * len(pages) // rate + 100)) - 1
     assert draws[-1] >= len(pages)
     draws = draws[draws < len(pages)]
     refs = np.bincount(ids[draws], minlength=n_regions)
+    if labels is not None:
+        return refs, np.bincount(ids[draws[labels[draws]]], minlength=n_regions)
     cold = np.zeros(n_regions, dtype=np.int64)
     for idx in draws:
         page = int(pages[idx])
@@ -133,7 +144,8 @@ def choose(ranking, k, state, capped, first):
     return chosen | set(fill[: k - len(chosen)])
 
 
-def run(source, out, smooth=False):
+def run(source, out, smooth=False, rate=1024, exact_labels=False):
+    label_model = TLB(1, 0) if exact_labels else None
     recent = {seed: deque(maxlen=4) for seed in SEEDS}
     states = {}
     for scale, mode in zip([0.5, 1, 2], MODES):
@@ -156,8 +168,12 @@ def run(source, out, smooth=False):
             regions, ids = np.unique(pages >> 9, return_inverse=True)
             starts = np.r_[True, pages[1:] != pages[:-1]]
             compact_pages, compact_ids = pages[starts], ids[starts]
+            labels = None
+            if label_model is not None:
+                labels = walk_labels(pages, label_model.keys, label_model.ages, label_model.tick)
+                label_model.tick += len(pages)
             samples = [
-                sample(pages, ids, rng, lru, len(regions))
+                sample(pages, ids, rng, lru, len(regions), rate, labels)
                 for rng, lru in zip(rngs, lrus)
             ]
             if warming:
@@ -220,6 +236,8 @@ def run(source, out, smooth=False):
                         )
                     )
                 }
+                if labels is not None and mode == "nominal":
+                    assert np.array_equal(np.bincount(ids[labels], minlength=len(regions)), tally)
                 current["walk" + mode] = regions[order(tally, regions)].tolist()
                 if smooth and mode == "nominal":
                     oracle = set(current["walknominal"][:k])
