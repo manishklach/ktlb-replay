@@ -106,3 +106,27 @@ python screen.py --sampled-set gap-bc gap-bc@1 gap-pr gap-pr@1 gap-tc@1 605.mcf_
 python set_report.py
 ~~~
 Decision: start the narrow M1 C benchmark on connected components. Only that slice cleared both gates. Measure address-filter overhead, shadow updates and actual mapping changes in timed throughput and latency comparisons before considering a controller.
+
+## M1 in C: local connected-components benchmark
+
+The single-threaded Linux benchmark in [m1/cc.c](m1/cc.c) computes connected components with union-find and path halving on 4,194,304 edges and 33,554,432 vertices. It instruments parent-array reads and writes. Two generated, deterministic inputs exercise different access patterns: a scale-25 Kronecker-style graph (quadrant probabilities 0.57/0.19/0.19/0.05, scrambled vertex IDs) and an edge stream with a moving group of frequently referenced regions. These inputs are independent of the published GAP trace. The latter trace contains data references and does not supply the graph and executable needed for an identical live run.
+
+The 128 MiB aligned, prefaulted parent arena starts on base pages. Both policies use three of 64 regions after the initial observation epoch (floor of 5%, or 6 MiB). Exact access ranking uses the last epoch. The sampled-set proxy uses four epochs and the same page-number residues as the offline experiment. Both rerank every 131,072 edges for equal work per decision. Each synchronous transition first copies departing regions to base-page mappings, then collapses newly selected regions with MADV_COLLAPSE. The benchmark checks AnonHugePages in the arena after every epoch and aborts on advice failures or unexpected backing. Changes happen with the application thread quiescent. These experiments use unrestricted replacement within the budget.
+
+Throughput covers the timed edge processing, per-reference filtering or counting, ranking, copying, remapping and promotion. Each run has 1,024 batches of 4,096 edges. Nearest-rank p99 batch wall time includes the entire policy transition in the batch that triggers it. Graph generation, initial prefault, smaps verification, and final parent-array checksum are outside timing. The separately recorded policy milliseconds measure ranking and mapping operations; monitoring is interleaved with processing and included in throughput and batch p99. Each measured run's complete parent-array checksum matched its unmonitored 4 KiB reference.
+
+Local host: Ubuntu 24.04 on WSL2, Linux 6.6.87.2, AMD Ryzen 3 5300U, GCC 13.3 with -O3. CPU affinity was fixed to vCPU 0. Each series ran ten fresh process pairs per graph with alternating order, using residues 2,3,8,3,1 twice. The main figures use the standalone repeat in [local.csv](m1/local.csv); [first-run.csv](m1/first-run.csv) preserves the initial run during setup. Medians of paired percentage changes can differ from ratios of separate arm medians.
+
+| Graph | Access / proxy throughput (M edges/s) | Access / proxy batch p99 (ms) | Median paired throughput change | Median paired p99 change |
+|---|---:|---:|---:|---:|
+| Kronecker | 7.250 / 8.569 | 7.299 / 3.844 | +9.46% | -47.06% |
+| Moving hot set | 12.225 / 10.413 | 3.350 / 4.058 | -17.89% | +18.93% |
+
+The initial series gave +2.68% throughput and -44.62% p99 for Kronecker, versus -17.26% and +16.07% on the moving hot set. On the standalone run the Kronecker proxy used a median 24 promotions versus 42 for access ranking; the moving-hot-set proxy used 31 versus 27. The policy comparison changes both the signal and its history length. The experiment cannot attribute the improvement specifically to TLB miss reduction. The single reference run per graph was faster than either active policy; this is a diagnostic comparison with limited replication. These findings support a workload-specific p99 benefit against exact access ranking, with substantial policy costs.
+
+To reproduce on x86-64 Linux with 4 KiB base pages, 2 MiB anonymous THP, MADV_COLLAPSE, a C compiler, Python 3 and taskset:
+
+~~~sh
+python3 m1/run.py > m1/local.csv
+python3 m1/summarize.py
+~~~
