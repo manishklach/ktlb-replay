@@ -2,7 +2,9 @@
 
 kTLB combines a trace-driven TLB simulator with a C connected-components benchmark. It asks whether software can choose a small set of 2 MiB mappings well enough to recover the cost of monitoring references and changing page size.
 
-**Current result.** A guest-address proxy passed both offline gates on connected components. On local Linux, short monitoring bursts and fewer mapping changes cut runtime costs, but the 4 KiB baseline retained the best median throughput and batch p99 on both generated graphs. Even after profiling the entire graph and installing the chosen mappings before timing, fixed placement won both metrics in only 10 of 20 pairs on each graph.
+**Decision at v0.1.1: stop here for these two workloads and skip the EC2 campaign.** On Kronecker, choosing the best three regions separately for each epoch increased modeled walk coverage from 5.44% to just 5.47%. On the moving-hot-set graph, coverage rose from 6.57% to 17.49%. The live adaptive policies still failed to deliver a repeatable joint throughput and p99 win over 4 KiB. Even with all setup prepaid, fixed placement won both metrics in only 10 of 20 pairs on each graph.
+
+A deployment workload with demonstrated walk concentration and a concrete target-CPU decision would justify revisiting EC2. The evidence behind this decision is in the [epoch profile](#epoch-level-walk-concentration-and-ec2-decision) and [paired timing results](m1/FACTORIAL_RESULTS.txt).
 
 | Question | Where to start |
 |---|---|
