@@ -1,6 +1,24 @@
-# kTLB offline replay
+# kTLB: budgeted huge-page promotion on Linux
 
-kTLB tests whether a guest-visible sample of data references can guide 2 MiB page promotion under a 5% mapping budget. The decision is whether to invest in M1, an instrumented runtime benchmark. The experiment measures simulated translation walks. Throughput, resident bytes, collapse costs, nested translation and shootdown latency require live measurements.
+kTLB combines a trace-driven TLB simulator with a C connected-components benchmark. It asks whether software can choose a small set of 2 MiB mappings well enough to recover the cost of monitoring references and changing page size.
+
+**Current result.** A guest-address proxy passed both offline gates on connected components. On local Linux, short monitoring bursts and fewer mapping changes cut runtime costs, but the 4 KiB baseline retained the best median throughput and batch p99 on both generated graphs. Even after profiling the entire graph and installing the chosen mappings before timing, fixed placement won both metrics in only 10 of 20 pairs on each graph.
+
+| Question | Where to start |
+|---|---|
+| Which trace regions benefit from promotion? | [Offline proxy comparisons](SET_RESULTS.txt) |
+| What does monitoring and changing mappings cost? | [M1 cost breakdown](m1/COST_RESULTS.txt) |
+| How do monitoring frequency and transition frequency interact? | [Factorial trials](m1/FACTORIAL_RESULTS.txt) |
+| What remains when the timed loop has no monitoring or transitions? | [Fixed-placement results](m1/FIXED_RESULTS.txt) and [raw paired timings](m1/fixed-local.csv) |
+
+### Reproduce the latest local experiment
+
+On x86-64 Linux with 4 KiB base pages, 2 MiB anonymous THP, MADV_COLLAPSE, a C compiler, taskset and Python 3, run the following from the repository root. The runner compiles the C benchmark, profiles each graph, freezes the placement and writes fresh results under m1/.
+
+~~~sh
+python3 m1/fixed_run.py
+python3 m1/fixed_summary.py
+~~~
 
 ## Replay protocol
 
