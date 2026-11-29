@@ -1,0 +1,63 @@
+# kTLB offline replay
+
+kTLB tests whether a guest-visible sample of data references can guide 2 MiB page promotion under a 5% mapping budget. The decision is whether to invest in M1, an instrumented runtime benchmark. The experiment measures simulated translation walks. Throughput, resident bytes, collapse costs, nested translation and shootdown latency require live measurements.
+
+## Replay protocol
+
+Each archive contains ordered instruction records. The parser uses the 64-byte ChampSim layout, reads the four source memory operands followed by the two destinations, skips empty operands and preserves virtual-page alignment. Each window contains one million data references. The screen starts after five million warm-up instructions. Each candidate slice has one decision window and twelve scored windows. For the second slice, the replay warms the model and sampler with the last two reference windows of the preceding slice. Selection for each scored window uses only the preceding window.
+
+Each policy receives floor(distinct touched 2 MiB regions / 20) slots. A slice qualifies when every window has at least four slots and at least three consecutive-window boundaries retain less than half of the preceding access-ranked set. The unit of selection is a region. These traces lack allocation metadata for validating physical huge-page eligibility. The screen examines up to two consecutive slices per input, stopping at its first qualifier. A shift describes turnover in the access-ranked set. It can also reflect near-tied rankings.
+
+## Policies and TLB model
+
+* The baseline maps all addresses with 4 KiB pages.
+* Exact access ranking promotes the highest reference counts. The walk-ranked reference uses last-level misses from the independent all-4-KiB replay. Both use historical information. Address order resolves ties.
+* For seeds 11, 23, 37, 53 and 71, geometric sampling selects references with probability 1/1024. Sampled access ranking counts all sampled references. The proxy counts misses in a shared 256-entry LRU of sampled virtual pages. Both rank the same candidate roster. Sparse windows flag when fewer regions receive positive sample scores than there are slots.
+* All selections are replayed using mixed page sizes. The nominal model uses independent size-specific L1 banks with 64 small and 32 large entries (four ways) and L2 banks with 2048 small and 1024 large entries (eight ways). Virtual page number modulo set count determines the set. Each bank uses LRU. Changed mappings invalidate cached entries in both levels. Sensitivity runs halve and double set counts. These are modeling assumptions, independent of any specific EC2 CPU.
+* The capped run permits replacement of at most one quarter of the previous promoted set, rounded down. Budget changes can additionally grow or shrink the set. All arms preserve TLB state across window boundaries.
+
+## Frozen decision rule
+
+Let B, A, W and P denote total walks for the 4 KiB baseline, exact access ranking, historical walk ranking and a proxy seed. Lower is better. Gate 1 requires A minus W to reach 10% of B and, when B exceeds A, at least 30% of B minus A. Gate 2 requires the proxy to capture at least half of positive A minus W, beat both exact and sampled access ranking for at least four of five seeds, improve aggregate shift-window walks and retain an advantage when churn is capped. The advantage must stay positive at half and double nominal capacity. A nonpositive oracle advantage leaves the capture fraction undefined. The report counts seeds satisfying the joint checks. Positive proxy advantage is 100 times (A minus P) divided by A.
+
+## Reproduce locally
+
+Use Python 3.11 with dependencies from requirements.txt. The summarizer needs only the standard library. Run commands in the repository root.
+
+~~~sh
+python -m venv .venv
+# Activate the environment using your shell's activation command.
+python -m pip install -r requirements.txt
+python screen.py 605.mcf_s-1644B gap-cc gap-bc
+python summarize.py results/605.mcf_s-1644B.jsonl results/gap-cc.jsonl results/gap-bc.jsonl
+~~~
+
+The screen accepts DPC-3 basenames without the file extension. GAP names select the first XZ trace inside the corresponding ZIP. A suffix such as gap-bfs@1 selects the second trace member. Downloaded prefixes are decoded locally. Screen logs give the trace key, zero-based slice index, minimum slots, maximum slots and shift count. JSONL has one record per window. Each policy triple gives walks, promotions and demotions. Window zero initializes selection and is excluded from totals.
+
+[DPC-3 SPEC traces](https://dpc3.compas.cs.stonybrook.edu/champsim-traces/speccpu/) · [GAP trace collection and attribution](https://zenodo.org/records/20043527) · [ChampSim trace format](https://github.com/ChampSim/ChampSim/blob/master/inc/trace_instruction.h)
+## Cross-workload result
+
+**Hold M1.** Each new graph workload supplied 12 million scored references from its first qualifying trace slice. Results below use nominal TLB capacity. The proxy column is the median percentage reduction in walks against exact access ranking across five seeds. The headroom column is the walk-ranked improvement over access ranking as a percentage of all-4-KiB walks. Gate 1 requires at least 10% on this column as well as the relative-savings threshold. Gate 2 needs four passing seeds.
+
+| Workload and trace member | Slots | Shifts | Headroom | Proxy | Capped proxy | Gate 2 seeds |
+|---|---:|---:|---:|---:|---:|---:|
+| Connected components, cc.kron-10B | 13 | 12 | 18.770% | 2.792% | 2.461% | 0/5 |
+| Betweenness centrality, bc.kron-2608B | 28–29 | 12 | 3.976% | 2.364% | 1.731% | 5/5 |
+| PageRank, pr.kron-90B | 13 | 3 | 1.903% | 0.257% | 0.172% | 0/5 |
+| Triangle counting, tc.kron-2469B | 7–23 | 12 | 0.986% | −0.032% | 0.000% (rounded) | 0/5 |
+| Earlier SPEC mcf, 605.mcf_s-1644B | 22 | 12 | −0.490% | 0.315% | 0.342% | Undefined capture |
+
+The four primary graph slices are from different algorithms running on the Kronecker graph family. Selected windows are deliberately enriched for access-ranked turnover. Five seeds test sampling sensitivity on the same references. They provide no independent workload replications. The small reductions in modeled walks do not establish application speedup. Additional qualifying members of an already represented algorithm are reported separately in the summary output.
+
+## Data and audit trail
+
+The results directory includes per-window decisions and counts for every completed qualifying replay, screen counts for rejected slices, and the earlier mcf and synthetic comparisons. The complete per-capacity report is in RESULTS.txt. Network interruptions during initial fixed-prefix reads led to retries using streamed ZIP-member byte ranges. Trace archives remain at their upstream sources. Raw virtual addresses are decoded during a rerun.
+
+To replay the primary new slices and regenerate their gate reports:
+
+~~~sh
+python screen.py gap-cc gap-bc gap-pr gap-tc@1
+python summarize.py results/gap-cc.jsonl results/gap-bc.jsonl results/gap-pr.jsonl results/gap-tc@1.jsonl
+~~~
+
+Run python replay.py for the two-population synthetic sanity check. The bundled replay reproduced every synthetic window record from the prior experiment.
