@@ -78,30 +78,34 @@ static inline void observe(State *s, uint32_t vertex) {
   if (!hit(s->l1, 4, page, t) && !hit(s->l2[(page >> 4) & 15], 8, page, t))
     s->count[region]++;
 }
-static uint32_t root(State *s, uint32_t u) {
+static inline uint32_t root(State *s, uint32_t u, int monitor) {
   for (;;) {
-    observe(s, u);
+    if (monitor)
+      observe(s, u);
     uint32_t v = s->parent[u];
     if (u == v)
       return u;
-    observe(s, v);
+    if (monitor)
+      observe(s, v);
     uint32_t w = s->parent[v];
     if (w != v) {
-      observe(s, u);
+      if (monitor)
+        observe(s, u);
       s->parent[u] = w;
     }
     u = w;
   }
 }
-static void connect(State *s, Edge e) {
-  uint32_t a = root(s, e.u), b = root(s, e.v);
+static inline void connect(State *s, Edge e, int monitor) {
+  uint32_t a = root(s, e.u, monitor), b = root(s, e.v, monitor);
   if (a != b) {
     if (a < b) {
       uint32_t tmp = a;
       a = b;
       b = tmp;
     }
-    observe(s, a);
+    if (monitor)
+      observe(s, a);
     s->parent[a] = b;
   }
 }
@@ -179,12 +183,15 @@ int main(int argc, char **argv) {
   if ((!cost && argc != 4) ||
       (strcmp(argv[1], "access") && strcmp(argv[1], "proxy") &&
        strcmp(argv[1], "monitor-access") && strcmp(argv[1], "monitor-proxy") &&
-       strcmp(argv[1], "reference")))
+       strcmp(argv[1], "burst") && strcmp(argv[1], "reference")))
     return 2;
   if (sysconf(_SC_PAGESIZE) != 4096)
     return 2;
   State s = {0};
   s.proxy = !strcmp(argv[1], "reference") ? -1 : !strcmp(argv[1], "proxy");
+  int burst = !strcmp(argv[1], "burst");
+  if (burst)
+    s.proxy = 1;
   int monitor_only = !strncmp(argv[1], "monitor-", 8);
   if (monitor_only)
     s.proxy = !strcmp(argv[1], "monitor-proxy");
@@ -237,15 +244,21 @@ int main(int argc, char **argv) {
       uint64_t t = ns();
       if (ep && !b && monitor_only)
         memset(s.count, 0, sizeof s.count);
-      if (ep && !b && s.proxy >= 0 && !monitor_only) {
-        apply(&s, ep - 1, active, changes);
+      if (ep && !b && s.proxy >= 0 && !monitor_only &&
+          (!burst || ep % 8 == 0)) {
+        apply(&s, (burst ? ep / 8 : ep) - 1, active, changes);
         switch_ns = ns() - t;
         policy_ns += switch_ns;
         expected = (REGIONS / 20) * (HUGE / 1024);
       }
       int first = (ep * BATCHES + b) * BATCH;
-      for (int i = first; i < first + BATCH; i++)
-        connect(&s, edges[i]);
+      if (s.proxy >= 0 && (!burst || b == (ep * 7) % BATCHES)) {
+        for (int i = first; i < first + BATCH; i++)
+          connect(&s, edges[i], 1);
+      } else {
+        for (int i = first; i < first + BATCH; i++)
+          connect(&s, edges[i], 0);
+      }
       latency[n] = ns() - t;
       processing[n] = latency[n] - switch_ns;
       total += latency[n++];

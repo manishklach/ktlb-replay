@@ -148,3 +148,16 @@ Each table entry is a median of ten process-level measurements. Break-even perce
 The C benchmark separately times synchronous ranking and mapping changes. Subtracting that interval from each batch before recomputing p99 estimates the recorded processing time with transition time removed. For the full proxy this still leaves a median paired elapsed-time gap of 135.9 ms on Kronecker and 165.3 ms on the moving graph per 4,194,304 edges. Corresponding paired p99 gaps remain 0.268 and 0.458 ms. This arithmetic holds the measured processing trace fixed; actually changing when or how mappings are installed can also change cache state, contention and processing time. Monitoring-only versus reference and full versus monitoring-only are empirical contrasts and include run-to-run variability. The latter also includes the effect of the new backing on edge processing.
 
 Reproduce with python3 m1/cost_run.py redirected to m1/cost-local.csv and then python3 m1/cost_summary.py. The [raw records](m1/cost-local.csv) retain run order, policy time, batch p99 after subtracting transitions and all validation hashes.
+
+## M1 burst monitoring and infrequent transitions
+
+One preset combines a 4,096-edge monitoring burst in each 131,072-edge epoch (1/32 of batches) with a mapping decision every eight epochs. The burst position rotates by seven batches per epoch. Between bursts the union-find loop uses the same observation-free path as the fresh reference. Shadow state persists across gaps, so it cannot observe intervening evictions. Each decision uses available history from up to four completed eight-epoch observation intervals. The first eight epochs use 4 KiB backing; after the first decision both active policies use three of the 64 regions (floor of the 5% budget). The run has three burst-policy decisions versus 31 for the full policy. This comparison changes observation duty cycle, history duration and time spent with huge-page backing together.
+
+The same local WSL2 benchmark ran 12 position-balanced blocks per graph, each with fresh reference, full proxy and burst processes on one pinned vCPU. All 72 runs passed the checksum and backing checks. Measured throughput includes all monitoring and mapping time. Batch p99 is computed over 1,024 batches of 4,096 edges per run: three transition batches alone cannot determine the 99th percentile. Their costs remain in elapsed time.
+
+| Graph | 4 KiB throughput / p99 | Burst throughput / p99 | Full proxy throughput / p99 |
+|---|---:|---:|---:|
+| Kronecker | 21.689 M edges/s / 0.518 ms | 19.505 / 0.572 | 9.171 / 3.680 |
+| Moving hot set | 24.396 M edges/s / 0.452 ms | 23.340 / 0.555 | 10.505 / 3.777 |
+
+Burst beat full proxy on both metrics in every block. Against 4 KiB the median paired throughput and p99 changes were -10.37% and +15.40% on Kronecker, and -8.42% and +15.79% on the moving hot set. The two interventions together reduced cost substantially but did not establish a repeatable net win. Table entries are separate per-arm medians. Reproduce with python3 m1/cost_run.py --burst redirected to m1/burst-local.csv, then python3 m1/burst_summary.py. See [raw measurements](m1/burst-local.csv).

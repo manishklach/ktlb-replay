@@ -9,6 +9,11 @@ from pathlib import Path
 
 root = Path(__file__).parent
 arms = ["reference", "monitor-access", "access", "monitor-proxy", "proxy"]
+burst = sys.argv[1:] == ["--burst"]
+if sys.argv[1:] and not burst:
+    raise SystemExit("usage: cost_run.py [--burst]")
+if burst:
+    arms = ["reference", "proxy", "burst"]
 cpu = min(os.sched_getaffinity(0))
 writer = csv.writer(sys.stdout, lineterminator="\n")
 writer.writerow(
@@ -33,11 +38,11 @@ with tempfile.TemporaryDirectory() as tmp:
         check=True,
     )
     hashes = {}
-    for block, residue in enumerate([2, 3, 8, 3, 1] * 2):
+    for block, residue in enumerate(([2, 3, 8, 3, 1] * 3)[:12 if burst else 10]):
         for graph in (["kron", "shifting"] if block % 2 == 0 else ["shifting", "kron"]):
-            start = block % 5
+            start = block % len(arms)
             order = arms[start:] + arms[:start]
-            if block >= 5:
+            if (block // len(arms)) % 2:
                 order.reverse()
             for position, arm in enumerate(order):
                 row = (
