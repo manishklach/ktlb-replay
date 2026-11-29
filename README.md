@@ -130,3 +130,21 @@ To reproduce on x86-64 Linux with 4 KiB base pages, 2 MiB anonymous THP, MADV_CO
 python3 m1/run.py > m1/local.csv
 python3 m1/summarize.py
 ~~~
+
+## Repeated local M1 cost breakdown
+
+On the same WSL2 host and two graphs, each of ten blocks per graph runs all five arms in fresh processes pinned to the same vCPU. Each arm occupies every run position twice. All 100 processes matched the graph-specific parent checksum and passed the epoch-by-epoch huge-page backing checks. The reference uses the existing bypassed observation hook. Both monitoring-only arms keep the arena on 4 KiB pages, collect the same per-reference counters as the corresponding policy and clear them each epoch. Full arms add selection and mapping changes with the original 3/64 region budget. All reported p99 values describe 4,096-edge batches.
+
+| Arm | Kronecker M edges/s | Kronecker p99 ms | Moving M edges/s | Moving p99 ms |
+|---|---:|---:|---:|---:|
+| 4 KiB baseline | 17.320 | 0.696 | 16.786 | 0.774 |
+| Monitor access | 11.882 | 0.889 | 14.580 | 0.796 |
+| Full access | 8.773 | 6.841 | 9.910 | 3.494 |
+| Monitor proxy | 10.870 | 0.999 | 11.021 | 0.954 |
+| Full proxy | 9.622 | 3.662 | 8.099 | 4.607 |
+
+Each table entry is a median of ten process-level measurements. Break-even percentages in the [paired report](m1/COST_RESULTS.txt) are medians of within-block comparisons, so dividing table medians yields different values. Neither full policy beat its paired reference on both metrics in any block. The full proxy would need 91.4% higher throughput and 80.9% lower p99 on Kronecker, and 89.8% higher throughput and 82.8% lower p99 on the moving hot set, just to tie the paired baseline.
+
+The C benchmark separately times synchronous ranking and mapping changes. Subtracting that interval from each batch before recomputing p99 estimates the recorded processing time with transition time removed. For the full proxy this still leaves a median paired elapsed-time gap of 135.9 ms on Kronecker and 165.3 ms on the moving graph per 4,194,304 edges. Corresponding paired p99 gaps remain 0.268 and 0.458 ms. This arithmetic holds the measured processing trace fixed; actually changing when or how mappings are installed can also change cache state, contention and processing time. Monitoring-only versus reference and full versus monitoring-only are empirical contrasts and include run-to-run variability. The latter also includes the effect of the new backing on edge processing.
+
+Reproduce with python3 m1/cost_run.py redirected to m1/cost-local.csv and then python3 m1/cost_summary.py. The [raw records](m1/cost-local.csv) retain run order, policy time, batch p99 after subtracting transitions and all validation hashes.

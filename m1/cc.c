@@ -175,13 +175,19 @@ static void apply(State *s, int epoch, unsigned char *active, int *changes) {
     }
 }
 int main(int argc, char **argv) {
-  if (argc != 4 || (strcmp(argv[1], "access") && strcmp(argv[1], "proxy") &&
-                    strcmp(argv[1], "reference")))
+  int cost = argc == 5 && !strcmp(argv[4], "--cost");
+  if ((!cost && argc != 4) ||
+      (strcmp(argv[1], "access") && strcmp(argv[1], "proxy") &&
+       strcmp(argv[1], "monitor-access") && strcmp(argv[1], "monitor-proxy") &&
+       strcmp(argv[1], "reference")))
     return 2;
   if (sysconf(_SC_PAGESIZE) != 4096)
     return 2;
   State s = {0};
   s.proxy = !strcmp(argv[1], "reference") ? -1 : !strcmp(argv[1], "proxy");
+  int monitor_only = !strncmp(argv[1], "monitor-", 8);
+  if (monitor_only)
+    s.proxy = !strcmp(argv[1], "monitor-proxy");
   s.residue = atoi(argv[2]);
   if (s.residue < 0 || s.residue > 15)
     return 2;
@@ -223,19 +229,25 @@ int main(int argc, char **argv) {
   unsigned char active[REGIONS] = {0};
   int changes[2] = {0}, n = 0;
   uint64_t latency[EPOCHS * BATCHES], total = 0, policy_ns = 0;
+  uint64_t processing[EPOCHS * BATCHES];
   size_t expected = 0;
   for (int ep = 0; ep < EPOCHS; ep++) {
     for (int b = 0; b < BATCHES; b++) {
+      uint64_t switch_ns = 0;
       uint64_t t = ns();
-      if (ep && !b && s.proxy >= 0) {
+      if (ep && !b && monitor_only)
+        memset(s.count, 0, sizeof s.count);
+      if (ep && !b && s.proxy >= 0 && !monitor_only) {
         apply(&s, ep - 1, active, changes);
-        policy_ns += ns() - t;
+        switch_ns = ns() - t;
+        policy_ns += switch_ns;
         expected = (REGIONS / 20) * (HUGE / 1024);
       }
       int first = (ep * BATCHES + b) * BATCH;
       for (int i = first; i < first + BATCH; i++)
         connect(&s, edges[i]);
       latency[n] = ns() - t;
+      processing[n] = latency[n] - switch_ns;
       total += latency[n++];
     }
     if (huge_kb(s.parent, bytes) != expected) {
@@ -247,8 +259,14 @@ int main(int argc, char **argv) {
   for (int i = 0; i < N; i++)
     hash = (hash ^ s.parent[i]) * 1099511628211ull;
   qsort(latency, n, sizeof *latency, by_time);
-  printf("%s,%s,%d,%.6f,%.6f,%.6f,%d,%d,%016" PRIx64 "\n", argv[3], argv[1],
+  printf("%s,%s,%d,%.6f,%.6f,%.6f,%d,%d,%016" PRIx64, argv[3], argv[1],
          s.residue, EDGES * 1000.0 / total,
          latency[(99 * n + 99) / 100 - 1] / 1e6, policy_ns / 1e6, changes[1],
          changes[0], hash);
+  if (cost) {
+    qsort(processing, n, sizeof *processing, by_time);
+    printf(",%.6f,%.6f", total / 1e6,
+           processing[(99 * n + 99) / 100 - 1] / 1e6);
+  }
+  puts("");
 }
