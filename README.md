@@ -91,3 +91,18 @@ Run `python density.py` to reproduce the four-window, two-by-two comparison on c
 | 1/128 | Modeled walk outcome | 19.209% | 5/5 |
 
 Gate 1 passed at all three capacities. At each capacity only the diagnostic label arms cleared Gate 2. The sampled LRU observes reuse among sampled references, skipping intervening references that affect real translation state. The comparison identifies the quality of this particular label as the primary limitation over these densities. It does not distinguish cache geometry from sampling-induced loss of reuse order. Model-generated outcomes require full-stream information and supply an offline diagnostic. M1 in C remains on hold until a guest-observable signal clears the gate.
+
+## Guest-visible proxy using one virtual-page index residue
+
+This experiment filters instrumented guest virtual page numbers by their low four bits. Each seed chooses one of sixteen residues before warm-up. For accepted references only, a software shadow tracks nominal 4 KiB translations using the same four-way L1 and eight-way L2 set geometry as the replay. Pages competing for an accepted page's modeled L1 or L2 set have the same residue. Consequently, the filter preserves their reference order and eviction pressure. The shadow emits its own miss estimates from guest addresses, without performance-counter data, walk labels, physical addresses or host EPT information.
+
+The policy sums region miss counts over four decision windows, then applies the original next-window selection, 5% budget, fixed gates and churn rule. The matched sampled-access control uses the same filtered addresses. As in the earlier experiments, the replay supplies the eligible region roster and its size. A live opt-in arena can supply this roster, but keeping a touched-region budget and testing the address predicate on every reference must be included in M1's overhead.
+
+The five frozen seeds select residues 2, 3, 8, 3 and 1. There are four distinct placements. Tracking one sixteenth of the indices does not imply processing one sixteenth of references: address skew affects the admitted fraction. See the per-workload counts and gate outcomes in [SET_RESULTS.txt](SET_RESULTS.txt). The implementation reuses the simulator's nominal indexing and replacement rules; the nominal result is an intentionally favorable geometry match. The capacity sweep keeps the shadow nominal. It does not test undocumented hardware indexing, page-walk caches, interference from other threads or instrumentation cost. In sampled-set diagnostic output, the historical field named original denotes the unsmoothed sampled-set score.
+
+~~~sh
+python screen.py --sampled-set gap-cc
+python screen.py --sampled-set gap-bc gap-bc@1 gap-pr gap-pr@1 gap-tc@1 605.mcf_s-1644B
+python set_report.py
+~~~
+Decision: start the narrow M1 C benchmark on connected components. Only that slice cleared both gates. Measure address-filter overhead, shadow updates and actual mapping changes in timed throughput and latency comparisons before considering a controller.

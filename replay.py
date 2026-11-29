@@ -144,7 +144,16 @@ def choose(ranking, k, state, capped, first):
     return chosen | set(fill[: k - len(chosen)])
 
 
-def run(source, out, smooth=False, rate=1024, exact_labels=False):
+def run(source, out, smooth=False, rate=1024, exact_labels=False, sample_sets=False):
+    # Each seed tracks a single page-number residue throughout the warmup and slice.
+    set_models = (
+        [
+            (int(np.random.default_rng(seed).permutation(16)[0]), TLB(1, 0))
+            for seed in SEEDS
+        ]
+        if sample_sets
+        else []
+    )
     label_model = TLB(1, 0) if exact_labels else None
     recent = {seed: deque(maxlen=4) for seed in SEEDS}
     states = {}
@@ -170,12 +179,31 @@ def run(source, out, smooth=False, rate=1024, exact_labels=False):
             compact_pages, compact_ids = pages[starts], ids[starts]
             labels = None
             if label_model is not None:
-                labels = walk_labels(pages, label_model.keys, label_model.ages, label_model.tick)
+                labels = walk_labels(
+                    pages, label_model.keys, label_model.ages, label_model.tick
+                )
                 label_model.tick += len(pages)
-            samples = [
-                sample(pages, ids, rng, lru, len(regions), rate, labels)
-                for rng, lru in zip(rngs, lrus)
-            ]
+            if sample_sets:
+                samples = []
+                for residue, model in set_models:
+                    mask = (pages & 15) == residue
+                    selected_pages = pages[mask]
+                    selected_ids = ids[mask]
+                    misses = walk_labels(
+                        selected_pages, model.keys, model.ages, model.tick
+                    )
+                    model.tick += len(selected_pages)
+                    samples.append(
+                        (
+                            np.bincount(selected_ids, minlength=len(regions)),
+                            np.bincount(selected_ids[misses], minlength=len(regions)),
+                        )
+                    )
+            else:
+                samples = [
+                    sample(pages, ids, rng, lru, len(regions), rate, labels)
+                    for rng, lru in zip(rngs, lrus)
+                ]
             if warming:
                 for mode in MODES:
                     states[mode]["base"].run(
@@ -237,7 +265,9 @@ def run(source, out, smooth=False, rate=1024, exact_labels=False):
                     )
                 }
                 if labels is not None and mode == "nominal":
-                    assert np.array_equal(np.bincount(ids[labels], minlength=len(regions)), tally)
+                    assert np.array_equal(
+                        np.bincount(ids[labels], minlength=len(regions)), tally
+                    )
                 current["walk" + mode] = regions[order(tally, regions)].tolist()
                 if smooth and mode == "nominal":
                     oracle = set(current["walknominal"][:k])
