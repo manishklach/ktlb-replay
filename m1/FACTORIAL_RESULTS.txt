@@ -1,0 +1,24 @@
+kron
+reference Medge/s, batch p99 ms, timed ms, transition ms, promotions, demotions: 22.663 0.417 185.07 0.0 0.0 0.0 joint wins 0
+proxy Medge/s, batch p99 ms, timed ms, transition ms, promotions, demotions: 9.32 3.568 450.134 67.676 24.0 21.0 joint wins 0
+continuous-rare Medge/s, batch p99 ms, timed ms, transition ms, promotions, demotions: 9.695 1.272 433.253 24.312 9.0 6.0 joint wins 0
+burst-frequent Medge/s, batch p99 ms, timed ms, transition ms, promotions, demotions: 11.167 6.833 375.71 167.616 49.0 46.0 joint wins 0
+burst-rare Medge/s, batch p99 ms, timed ms, transition ms, promotions, demotions: 18.956 0.536 221.574 26.282 9.0 6.0 joint wins 0
+burst-frequent minus proxy paired elapsed ms / p99 ms: -60.448 3.253
+burst-rare minus continuous-rare paired elapsed ms / p99 ms: -220.608 -0.649
+continuous-rare minus proxy paired elapsed ms / p99 ms: -38.12 -2.582
+burst-rare minus burst-frequent paired elapsed ms / p99 ms: -161.288 -6.381
+interaction total_ms -163.356
+interaction batch_p99_ms -4.056
+shifting
+reference Medge/s, batch p99 ms, timed ms, transition ms, promotions, demotions: 25.262 0.459 166.032 0.0 0.0 0.0 joint wins 0
+proxy Medge/s, batch p99 ms, timed ms, transition ms, promotions, demotions: 9.982 3.866 420.208 97.247 31.0 28.0 joint wins 0
+continuous-rare Medge/s, batch p99 ms, timed ms, transition ms, promotions, demotions: 12.017 0.813 349.124 34.088 12.0 9.0 joint wins 0
+burst-frequent Medge/s, batch p99 ms, timed ms, transition ms, promotions, demotions: 15.567 3.772 269.489 95.592 32.0 29.0 joint wins 0
+burst-rare Medge/s, batch p99 ms, timed ms, transition ms, promotions, demotions: 20.28 0.533 206.828 35.009 12.0 9.0 joint wins 0
+burst-frequent minus proxy paired elapsed ms / p99 ms: -144.61 0.015
+burst-rare minus continuous-rare paired elapsed ms / p99 ms: -143.211 -0.3
+continuous-rare minus proxy paired elapsed ms / p99 ms: -58.903 -2.98
+burst-rare minus burst-frequent paired elapsed ms / p99 ms: -61.874 -3.309
+interaction total_ms -8.887
+interaction batch_p99_ms -0.584

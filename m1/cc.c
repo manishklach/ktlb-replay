@@ -180,8 +180,10 @@ static void apply(State *s, int epoch, unsigned char *active, int *changes) {
 }
 int main(int argc, char **argv) {
   int cost = argc == 5 && !strcmp(argv[4], "--cost");
+  int burst_frequent = argc >= 2 && !strcmp(argv[1], "burst-frequent");
+  int rare = argc >= 2 && (!strcmp(argv[1], "burst-rare") || !strcmp(argv[1], "continuous-rare"));
   if ((!cost && argc != 4) ||
-      (strcmp(argv[1], "access") && strcmp(argv[1], "proxy") &&
+      (!rare && !burst_frequent && strcmp(argv[1], "access") && strcmp(argv[1], "proxy") &&
        strcmp(argv[1], "monitor-access") && strcmp(argv[1], "monitor-proxy") &&
        strcmp(argv[1], "burst") && strcmp(argv[1], "reference")))
     return 2;
@@ -189,8 +191,9 @@ int main(int argc, char **argv) {
     return 2;
   State s = {0};
   s.proxy = !strcmp(argv[1], "reference") ? -1 : !strcmp(argv[1], "proxy");
-  int burst = !strcmp(argv[1], "burst");
-  if (burst)
+  int legacy_burst = !strcmp(argv[1], "burst");
+  int burst = legacy_burst || burst_frequent || !strcmp(argv[1], "burst-rare");
+  if (burst || rare)
     s.proxy = 1;
   int monitor_only = !strncmp(argv[1], "monitor-", 8);
   if (monitor_only)
@@ -244,9 +247,13 @@ int main(int argc, char **argv) {
       uint64_t t = ns();
       if (ep && !b && monitor_only)
         memset(s.count, 0, sizeof s.count);
-      if (ep && !b && s.proxy >= 0 && !monitor_only &&
-          (!burst || ep % 8 == 0)) {
-        apply(&s, (burst ? ep / 8 : ep) - 1, active, changes);
+      int decision = rare ? (ep % 8 == 1) : (!legacy_burst || ep % 8 == 0);
+      if (ep && !b && rare && !decision) {
+        memcpy(s.hist[(ep-1)%4], s.count, sizeof s.count);
+        memset(s.count, 0, sizeof s.count);
+      }
+      if (ep && !b && s.proxy >= 0 && !monitor_only && decision) {
+        apply(&s, (legacy_burst ? ep / 8 : ep) - 1, active, changes);
         switch_ns = ns() - t;
         policy_ns += switch_ns;
         expected = (REGIONS / 20) * (HUGE / 1024);

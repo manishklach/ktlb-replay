@@ -10,8 +10,11 @@ from pathlib import Path
 root = Path(__file__).parent
 arms = ["reference", "monitor-access", "access", "monitor-proxy", "proxy"]
 burst = sys.argv[1:] == ["--burst"]
-if sys.argv[1:] and not burst:
-    raise SystemExit("usage: cost_run.py [--burst]")
+factorial = sys.argv[1:] == ["--factorial"]
+if factorial:
+    arms = ["reference", "proxy", "continuous-rare", "burst-frequent", "burst-rare"]
+if sys.argv[1:] and not (burst or factorial):
+    raise SystemExit("usage: cost_run.py [--burst | --factorial]")
 if burst:
     arms = ["reference", "proxy", "burst"]
 cpu = min(os.sched_getaffinity(0))
