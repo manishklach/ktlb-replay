@@ -182,8 +182,10 @@ int main(int argc, char **argv) {
   int cost = argc == 5 && !strcmp(argv[4], "--cost");
   int burst_frequent = argc >= 2 && !strcmp(argv[1], "burst-frequent");
   int rare = argc >= 2 && (!strcmp(argv[1], "burst-rare") || !strcmp(argv[1], "continuous-rare"));
+  int fixed = argc >= 2 && !strcmp(argv[1], "fixed");
+  int profile = argc >= 2 && !strcmp(argv[1], "profile");
   if ((!cost && argc != 4) ||
-      (!rare && !burst_frequent && strcmp(argv[1], "access") && strcmp(argv[1], "proxy") &&
+      (!fixed && !profile && !rare && !burst_frequent && strcmp(argv[1], "access") && strcmp(argv[1], "proxy") &&
        strcmp(argv[1], "monitor-access") && strcmp(argv[1], "monitor-proxy") &&
        strcmp(argv[1], "burst") && strcmp(argv[1], "reference")))
     return 2;
@@ -198,7 +200,8 @@ int main(int argc, char **argv) {
   int monitor_only = !strncmp(argv[1], "monitor-", 8);
   if (monitor_only)
     s.proxy = !strcmp(argv[1], "monitor-proxy");
-  s.residue = atoi(argv[2]);
+  if (fixed) s.proxy = -1;
+  s.residue = fixed ? 0 : atoi(argv[2]);
   if (s.residue < 0 || s.residue > 15)
     return 2;
   size_t bytes = (size_t)N * 4;
@@ -236,11 +239,33 @@ int main(int argc, char **argv) {
   }
   if (huge_kb(s.parent, bytes) != 0)
     return 3;
+  if (profile) {
+    uint64_t walks[REGIONS] = {0};
+    for (int residue = 0; residue < 16; residue++) {
+      State shadow = {.parent = s.parent, .proxy = 1, .residue = residue};
+      for (uint32_t i = 0; i < N; i++) s.parent[i] = i;
+      for (int i = 0; i < EDGES; i++) connect(&shadow, edges[i], 1);
+      for (int r = 0; r < REGIONS; r++) walks[r] += shadow.count[r];
+    }
+    for (int r = 0; r < REGIONS; r++) printf("%d,%" PRIu64 "\n", r, walks[r]);
+    return 0;
+  }
   unsigned char active[REGIONS] = {0};
   int changes[2] = {0}, n = 0;
   uint64_t latency[EPOCHS * BATCHES], total = 0, policy_ns = 0;
   uint64_t processing[EPOCHS * BATCHES];
   size_t expected = 0;
+  if (fixed) {
+    char *end;
+    uint64_t mask = strtoull(argv[2], &end, 16);
+    if (*end || __builtin_popcountll(mask) != REGIONS/20) return 2;
+    for (int r = 0; r < REGIONS; r++) if ((mask >> r) & 1) {
+      void *start = s.parent + (size_t)r * HUGE/4;
+      if (madvise(start,HUGE,MADV_HUGEPAGE) || madvise(start,HUGE,MADV_COLLAPSE)) fail("fixed collapse");
+      expected += HUGE/1024;
+    }
+    if (huge_kb(s.parent, bytes) != expected) return 3;
+  }
   for (int ep = 0; ep < EPOCHS; ep++) {
     for (int b = 0; b < BATCHES; b++) {
       uint64_t switch_ns = 0;

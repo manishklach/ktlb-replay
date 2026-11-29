@@ -1,0 +1,8 @@
+kron regions [0, 1, 2] walk share % 5.44
+Medges_s 4KiB / fixed 22.773 22.687 paired median % 1.24 bootstrap 95% interval -5.78 3.73
+batch_p99_ms 4KiB / fixed 0.445 0.446 paired median % -6.6 bootstrap 95% interval -15.77 10.11
+wins throughput / p99 / both: 11 11 10
+shifting regions [0, 1, 2] walk share % 6.57
+Medges_s 4KiB / fixed 24.609 25.774 paired median % 1.48 bootstrap 95% interval -4.94 9.47
+batch_p99_ms 4KiB / fixed 0.477 0.416 paired median % -4.43 bootstrap 95% interval -15.28 9.74
+wins throughput / p99 / both: 11 11 10
