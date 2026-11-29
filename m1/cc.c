@@ -183,7 +183,8 @@ int main(int argc, char **argv) {
   int burst_frequent = argc >= 2 && !strcmp(argv[1], "burst-frequent");
   int rare = argc >= 2 && (!strcmp(argv[1], "burst-rare") || !strcmp(argv[1], "continuous-rare"));
   int fixed = argc >= 2 && !strcmp(argv[1], "fixed");
-  int profile = argc >= 2 && !strcmp(argv[1], "profile");
+  int epochs = argc >= 2 && !strcmp(argv[1], "profile-epochs");
+  int profile = epochs || (argc >= 2 && !strcmp(argv[1], "profile"));
   if ((!cost && argc != 4) ||
       (!fixed && !profile && !rare && !burst_frequent && strcmp(argv[1], "access") && strcmp(argv[1], "proxy") &&
        strcmp(argv[1], "monitor-access") && strcmp(argv[1], "monitor-proxy") &&
@@ -240,14 +241,27 @@ int main(int argc, char **argv) {
   if (huge_kb(s.parent, bytes) != 0)
     return 3;
   if (profile) {
-    uint64_t walks[REGIONS] = {0};
+    uint64_t walks[EPOCHS][REGIONS] = {0};
     for (int residue = 0; residue < 16; residue++) {
       State shadow = {.parent = s.parent, .proxy = 1, .residue = residue};
       for (uint32_t i = 0; i < N; i++) s.parent[i] = i;
-      for (int i = 0; i < EDGES; i++) connect(&shadow, edges[i], 1);
-      for (int r = 0; r < REGIONS; r++) walks[r] += shadow.count[r];
+      for (int ep = 0; ep < EPOCHS; ep++) {
+        int first = ep * BATCHES * BATCH;
+        for (int i = first; i < first + BATCHES * BATCH; i++)
+          connect(&shadow, edges[i], 1);
+        for (int r = 0; r < REGIONS; r++)
+          walks[ep][r] += shadow.count[r];
+        memset(shadow.count, 0, sizeof shadow.count);
+      }
     }
-    for (int r = 0; r < REGIONS; r++) printf("%d,%" PRIu64 "\n", r, walks[r]);
+    for (int r = 0; r < REGIONS; r++) {
+      uint64_t total = 0;
+      for (int ep = 0; ep < EPOCHS; ep++) {
+        total += walks[ep][r];
+        if (epochs) printf("%d,%d,%" PRIu64 "\n", ep, r, walks[ep][r]);
+      }
+      if (!epochs) printf("%d,%" PRIu64 "\n", r, total);
+    }
     return 0;
   }
   unsigned char active[REGIONS] = {0};

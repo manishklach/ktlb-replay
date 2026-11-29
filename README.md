@@ -195,3 +195,16 @@ For each deterministic graph, an untimed training phase covers every parent-arra
 Twenty fresh paired processes per graph, balanced for arm order on the pinned local WSL2 CPU, ran the same observation-free loop. Setup, initial collapse and smaps checks were outside timing. The fixed arm verified 6 MiB anonymous THP before processing and at each epoch; the baseline verified zero. All final parent-array hashes agreed within each graph. No timed policy work occurred. The 99th percentile is within-run latency for 4,096-edge batches. The summary gives medians by arm, medians of within-pair percentage changes, and exploratory percentile-bootstrap intervals on those paired changes (10,000 resamples). These intervals reflect local run variability on a single graph seed.
 
 The fixed arm won both throughput and p99 in 10 of 20 pairs on each graph. Every interval spanned zero. Even with input-specific profiling and prepaid collapse, this run supplies no repeatable joint advantage to motivate an EC2 performance campaign. See [summary](m1/FIXED_RESULTS.txt), [per-region profile](m1/fixed-profile.csv) and [timings](m1/fixed-local.csv). Reproduce on Linux with python3 m1/fixed_run.py followed by python3 m1/fixed_summary.py.
+
+## Epoch-level walk concentration and EC2 decision
+
+A local profile of the live benchmark's parent-array references counted modeled 4 KiB translation walks in 32 consecutive epochs of 131,072 edges. The shadow TLB and union-find state persist across epochs; only the regional counters reset. The per-region totals matched the earlier whole-run profile exactly on both graphs. Each selection has three of 64 regions. The fixed oracle uses the entire run; the changing oracle sees the current epoch in hindsight. The lagged selector uses the previous epoch's top three and starts empty. Percentages are weighted by walk count across all epochs.
+
+| Graph | Total walks | Best fixed triple | Best triple per epoch | Previous epoch's triple |
+|---|---:|---:|---:|---:|
+| Kronecker | 8,304,453 | 451,944 (5.442%) | 454,560 (5.474%) | 428,978 (5.166%) |
+| Moving hot set | 8,132,980 | 534,068 (6.567%) | 1,422,237 (17.487%) | 1,146,902 (14.102%) |
+
+The fixed triple was regions 0, 1 and 2 on each graph. Hindsight adaptation added 2,616 covered walks on Kronecker and 888,169 on the deliberately shifting graph. These counts locate baseline modeled walks; they do not measure saved walks after promotion, hardware cycles, or end-to-end speedup. Recommendation: stop the general EC2 experiment here. The Kronecker workload has little extra concentration even with perfect epoch knowledge. The shifting workload does have temporal concentration, but the timed local adaptive experiments have already shown that the measured policies fail to turn it into a repeatable win over 4 KiB. A specific deployment workload or target-hardware decision would be a separate reason to run on EC2.
+
+Reproduce on Linux with python3 m1/epoch_profile.py. The [epoch selections](m1/epoch-coverage.csv) and [raw regional counts](m1/epoch-counts.csv) are included.
