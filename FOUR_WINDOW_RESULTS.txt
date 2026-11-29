@@ -1,0 +1,47 @@
+605.mcf_s-1644B original median gain % 0.315 median capture % None
+605.mcf_s-1644B four-window median gain % 0.343 median capture % None
+gap-bc original median gain % 2.364 median capture % 58.95
+gap-bc four-window median gain % 3.578 median capture % 89.21
+gap-bc@1 original median gain % 2.712 median capture % 77.38
+gap-bc@1 four-window median gain % 2.612 median capture % 74.53
+gap-cc original median gain % 2.792 median capture % 13.89
+gap-cc four-window median gain % 6.809 median capture % 33.87
+CC mean samples/window 989.6666666666666
+access mean overlap with next-window walk top 13 1.42 fraction of next-window top-set walk mass 0.247
+walknominal mean overlap with next-window walk top 13 12.17 fraction of next-window top-set walk mass 0.998
+original mean overlap with next-window walk top 13 2.43 fraction of next-window top-set walk mass 0.343
+proxy mean overlap with next-window walk top 13 4.0 fraction of next-window top-set walk mass 0.499
+gap-pr original median gain % 0.257 median capture % 13.03
+gap-pr four-window median gain % 0.223 median capture % 11.29
+gap-pr@1 original median gain % 0.274 median capture % 13.65
+gap-pr@1 four-window median gain % 0.286 median capture % 14.23
+gap-tc@1 original median gain % -0.032 median capture % -3.25
+gap-tc@1 four-window median gain % 0.072 median capture % 7.32
+605.mcf_s-1644B slots 22 22 shifts 12 sparse ranking windows 0
+half G1 False increment/base % -0.478 relative extra savings % -3.457 G2 seeds 0 proxy advantage % [min, median, max] [0.269, 0.309, 0.446] capped median % 0.325
+nominal G1 False increment/base % -0.49 relative extra savings % -5.226 G2 seeds 0 proxy advantage % [min, median, max] [0.284, 0.343, 0.489] capped median % 0.343
+double G1 False increment/base % -0.463 relative extra savings % -6.471 G2 seeds 0 proxy advantage % [min, median, max] [0.3, 0.349, 0.485] capped median % 0.351
+gap-bc slots 28 29 shifts 12 sparse ranking windows 0
+half G1 False increment/base % 3.964 relative extra savings % 461.14 G2 seeds 5 proxy advantage % [min, median, max] [3.327, 3.558, 3.64] capped median % 1.95
+nominal G1 False increment/base % 3.976 relative extra savings % 466.186 G2 seeds 5 proxy advantage % [min, median, max] [3.343, 3.578, 3.656] capped median % 1.962
+double G1 False increment/base % 4.024 relative extra savings % 467.672 G2 seeds 5 proxy advantage % [min, median, max] [3.373, 3.608, 3.691] capped median % 1.979
+gap-bc@1 slots 27 28 shifts 12 sparse ranking windows 0
+half G1 False increment/base % 3.401 relative extra savings % 130.53 G2 seeds 3 proxy advantage % [min, median, max] [2.285, 2.602, 2.749] capped median % 1.905
+nominal G1 False increment/base % 3.413 relative extra savings % 130.999 G2 seeds 3 proxy advantage % [min, median, max] [2.287, 2.612, 2.76] capped median % 1.919
+double G1 False increment/base % 3.433 relative extra savings % 130.291 G2 seeds 3 proxy advantage % [min, median, max] [2.283, 2.619, 2.768] capped median % 1.926
+gap-cc slots 13 13 shifts 12 sparse ranking windows 0
+half G1 True increment/base % 18.793 relative extra savings % 198.196 G2 seeds 0 proxy advantage % [min, median, max] [6.094, 7.154, 8.801] capped median % 4.927
+nominal G1 True increment/base % 18.77 relative extra savings % 282.699 G2 seeds 0 proxy advantage % [min, median, max] [5.826, 6.809, 8.409] capped median % 4.804
+double G1 True increment/base % 18.079 relative extra savings % 386.531 G2 seeds 0 proxy advantage % [min, median, max] [5.353, 6.189, 7.707] capped median % 4.577
+gap-pr slots 13 13 shifts 3 sparse ranking windows 0
+half G1 False increment/base % 1.87 relative extra savings % 53.45 G2 seeds 0 proxy advantage % [min, median, max] [0.16, 0.197, 0.227] capped median % 0.157
+nominal G1 False increment/base % 1.903 relative extra savings % 54.499 G2 seeds 0 proxy advantage % [min, median, max] [0.189, 0.223, 0.258] capped median % 0.189
+double G1 False increment/base % 1.94 relative extra savings % 54.946 G2 seeds 0 proxy advantage % [min, median, max] [0.216, 0.241, 0.283] capped median % 0.214
+gap-pr@1 slots 13 13 shifts 5 sparse ranking windows 0
+half G1 False increment/base % 1.902 relative extra savings % 55.759 G2 seeds 0 proxy advantage % [min, median, max] [0.239, 0.262, 0.281] capped median % 0.237
+nominal G1 False increment/base % 1.941 relative extra savings % 56.959 G2 seeds 0 proxy advantage % [min, median, max] [0.263, 0.286, 0.307] capped median % 0.261
+double G1 False increment/base % 1.987 relative extra savings % 57.692 G2 seeds 0 proxy advantage % [min, median, max] [0.291, 0.316, 0.335] capped median % 0.293
+gap-tc@1 slots 7 23 shifts 12 sparse ranking windows 0
+half G1 False increment/base % 0.954 relative extra savings % 2380.0 G2 seeds 0 proxy advantage % [min, median, max] [-0.04, 0.064, 0.353] capped median % 0.0
+nominal G1 False increment/base % 0.986 relative extra savings % 2460.0 G2 seeds 0 proxy advantage % [min, median, max] [-0.04, 0.072, 0.361] capped median % 0.0
+double G1 False increment/base % 0.53 relative extra savings % 104.839 G2 seeds 0 proxy advantage % [min, median, max] [-0.18, -0.057, 0.09] capped median % -0.025

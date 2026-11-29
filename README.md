@@ -61,3 +61,20 @@ python summarize.py results/gap-cc.jsonl results/gap-bc.jsonl results/gap-pr.jso
 ~~~
 
 Run python replay.py for the two-population synthetic sanity check. The bundled replay reproduced every synthetic window record from the prior experiment.
+
+## Connected-components diagnosis and four-window proxy
+
+The original proxy observed an average of 990 sampled references per decision window. It chose 2.43 of the next window's 13 highest-walk regions on average. The preceding exact walk ranking chose 12.17 and exact access ranking chose 1.42. Access-ranked turnover therefore coexisted with a persistent set of walk-heavy regions. On the next window's all-4-KiB replay the original selection covered 34.3% of the walks attributable to the best 13 regions, versus 99.8% for the preceding exact walk ranking. These coverage figures describe baseline walks in selected regions. The gate measures walks actually avoided after changing mappings.
+
+We tested one change. Each seed accumulates its sampled-LRU miss counts over the last four completed decision windows, ranks currently eligible regions by their totals and applies the result in the following window. The history starts with a single window and grows to four. Sampling probability, LRU size, candidate roster, promotion budget, tie-breaking and all controls are identical. Selecting four windows was an exploratory design choice. No sweep was performed.
+
+Pooling samples raised overlap to 4.00 of 13, coverage to 49.9%, and median mixed-page headroom capture from 13.89% to 33.87%. The paired improvement implicates variation in one-window scores. The residual gap is consistent with the information lost when a sampled stream stands in for full-stream translation reuse. This experiment does not isolate how much of that residual comes from sample density or from the LRU approximation.
+
+Reproduce the paired experiment with the following commands. The comparison checks every unchanged control count and mapping-change count against its saved original, at all three capacities. All policy decisions precede the windows used for scoring. The same benchmark slices were reused to assess a diagnosis-inspired change, so these results are exploratory.
+
+~~~sh
+python screen.py --four-window gap-cc gap-bc gap-pr gap-tc@1 gap-bc@1 gap-pr@1 605.mcf_s-1644B
+python compare.py
+python summarize.py results/four-window/gap-cc.jsonl
+~~~
+Across all seven paired slices, zero passed both gates. See [the four-window results](FOUR_WINDOW_RESULTS.txt) for all capacities, seeds passing the joint checks, and capped medians. M1 remains on hold.

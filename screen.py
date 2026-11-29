@@ -10,7 +10,7 @@ from sources import trace_stream
 p = Path(__file__).parent
 
 
-def candidate(name):
+def candidate(name, smooth=False):
     log_path = p / "results" / ("screen-" + name + ".txt")
     with trace_stream(name) as raw, lzma.open(raw) as f:
         warm = [
@@ -46,9 +46,11 @@ def candidate(name):
                     for x in windows:
                         yield False, x
 
-                final = p / "results" / (name + ".jsonl")
+                directory = p / "results" / "four-window" if smooth else p / "results"
+                directory.mkdir(exist_ok=True)
+                final = directory / (name + ".jsonl")
                 temporary = final.with_suffix(".tmp")
-                r.run(source, temporary)
+                r.run(source, temporary, smooth=smooth)
                 temporary.replace(final)
                 return True
             warm = windows[-2:]
@@ -57,6 +59,10 @@ def candidate(name):
 
 if __name__ == "__main__":
     with ThreadPoolExecutor(max_workers=4) as pool:
-        jobs = {name: pool.submit(candidate, name) for name in sys.argv[1:]}
+        names = [arg for arg in sys.argv[1:] if arg != "--four-window"]
+        jobs = {
+            name: pool.submit(candidate, name, "--four-window" in sys.argv)
+            for name in names
+        }
         for name, job in jobs.items():
             print(name, job.result(), flush=True)

@@ -2,7 +2,7 @@ import json
 
 
 from pathlib import Path
-from collections import OrderedDict
+from collections import OrderedDict, deque
 
 import numpy as np
 from numba import njit
@@ -133,7 +133,8 @@ def choose(ranking, k, state, capped, first):
     return chosen | set(fill[: k - len(chosen)])
 
 
-def run(source, out):
+def run(source, out, smooth=False):
+    recent = {seed: deque(maxlen=4) for seed in SEEDS}
     states = {}
     for scale, mode in zip([0.5, 1, 2], MODES):
         states[mode] = {"base": TLB(scale, 0)}
@@ -183,7 +184,17 @@ def run(source, out):
             sparse = []
             for seed, (refs, cold) in zip(SEEDS, samples):
                 current[f"sample{seed}"] = regions[order(refs, regions)].tolist()
-                current[f"proxy{seed}"] = regions[order(cold, regions)].tolist()
+                current[f"original{seed}"] = regions[order(cold, regions)].tolist()
+                score = cold
+                if smooth:
+                    recent[seed].append(dict(zip(regions.tolist(), cold.tolist())))
+                    score = np.array(
+                        [
+                            sum(window.get(region, 0) for window in recent[seed])
+                            for region in regions
+                        ]
+                    )
+                current[f"proxy{seed}"] = regions[order(score, regions)].tolist()
                 if np.count_nonzero(refs) < k or np.count_nonzero(cold) < k:
                     sparse.append(seed)
             prev_k = history.get("k", 0)
@@ -210,6 +221,37 @@ def run(source, out):
                     )
                 }
                 current["walk" + mode] = regions[order(tally, regions)].tolist()
+                if smooth and mode == "nominal":
+                    oracle = set(current["walknominal"][:k])
+                    weights = dict(zip(regions.tolist(), tally.tolist()))
+
+                    def diagnosed(arm):
+                        selected = history.get(arm, [])[:prev_k]
+                        return [
+                            len(oracle.intersection(selected)),
+                            sum(weights.get(region, 0) for region in selected),
+                        ]
+
+                    row["diagnosis"] = {
+                        arm: diagnosed(arm)
+                        for arm in ["access", "walknominal"]
+                        + [
+                            kind + str(seed)
+                            for kind in ("original", "proxy")
+                            for seed in SEEDS
+                        ]
+                    }
+                    row["diagnosis"]["best_current"] = int(
+                        sum(weights[r] for r in oracle)
+                    )
+                    row["diagnosis"]["samples"] = [
+                        int(refs.sum()) for refs, _ in samples
+                    ]
+                    row["diagnosis"]["original_vs_access"] = [
+                        len(set(current[f"original{seed}"][:k]) & set(access_order[:k]))
+                        for seed in SEEDS
+                    ]
+
                 for key, tlb in model.items():
                     if key == "base":
                         continue

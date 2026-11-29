@@ -33,11 +33,25 @@ def member_prefix(archive, index):
         raise ValueError(info.compress_type)
     print(archive, index, info.filename, flush=True)
     end = start + info.compress_size - 1
-    request = urllib.request.Request(url, headers={"Range": f"bytes={start}-{end}"})
-    response = urllib.request.urlopen(request, timeout=180)
-    if response.status != 206:
-        response.close()
-        raise OSError("Archive server ignored member byte range")
+    class MemberRange(io.RawIOBase):
+        def __init__(self):
+            self.position = start
+
+        def readable(self):
+            return True
+
+        def readinto(self, target):
+            if self.position > end:
+                return 0
+            last = min(end, self.position + len(target) - 1)
+            data, extent = request_range(url, f"{self.position}-{last}")
+            if not data or not extent.startswith(f"bytes {self.position}-"):
+                raise OSError(f"Unexpected member range: {extent}")
+            target[:len(data)] = data
+            self.position += len(data)
+            return len(data)
+
+    response = io.BufferedReader(MemberRange(), buffer_size=4 * 1024**2)
     if info.compress_type == zipfile.ZIP_STORED:
         return response
 
